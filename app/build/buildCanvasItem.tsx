@@ -21,12 +21,24 @@ export default function BuildCanvasItem({ build }: { build: any }) {
     const height = 1080;
     canvas.width = width;
     canvas.height = height;
+    const startedAt = performance.now();
 
     const font = new FontFace('Kaisei Tokumin', 'url(/font/KaiseiTokumin-Regular.ttf)');
     font.load().then(() => {
       document.fonts.add(font);
 
-      starDraw(canvas, ctx, width, height, build, setImageUrl);
+      const drawStartedAt = performance.now();
+      starDraw(canvas, ctx, width, height, build, (url: string) => {
+        if (process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).has('benchmark')) {
+          console.table({
+            character: build.name,
+            fontLoadMs: Number((drawStartedAt - startedAt).toFixed(1)),
+            cardGenerationMs: Number((performance.now() - drawStartedAt).toFixed(1)),
+            totalMs: Number((performance.now() - startedAt).toFixed(1)),
+          });
+        }
+        setImageUrl(url);
+      });
     });
   }, [build]);
 
