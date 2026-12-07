@@ -66,7 +66,7 @@ export function estimateInitial(e: SubAffix) {
 }
 
 // 再抽選を1回行う(種類は固定、初期値と強化を振り直す)
-export function rerollOnce(subs: SubAffix[]): RolledSub[] {
+export function rerollOnce(subs: RolledSub[]): RolledSub[] {
   const rollCount = subs.reduce((sum, e) => sum + (e.count - 1), 0); // 4 or 5
   const result = subs.map((e) => ({
     type: e.type,
@@ -103,7 +103,7 @@ export type SimResult = {
 };
 
 export function runSimulation(
-  subs: SubAffix[],
+  subs: RolledSub[],
   weight: Weight,
   mainScore: number,
   n = 100_000,

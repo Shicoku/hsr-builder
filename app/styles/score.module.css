@@ -89,6 +89,7 @@
 }
 
 .field select,
+.field input,
 .subRow select,
 .subRow input {
   box-sizing: border-box;
@@ -105,6 +106,7 @@
 }
 
 .field select:focus,
+.field input:focus,
 .subRow select:focus,
 .subRow input:focus {
   border-color: var(--accent);
@@ -112,6 +114,7 @@
 }
 
 .field select:focus-visible,
+.field input:focus-visible,
 .subRow select:focus-visible,
 .subRow input:focus-visible {
   outline-offset: 2px;

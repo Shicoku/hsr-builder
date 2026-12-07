@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import styles from '../styles/simulator.module.css';
-import { calcMainScore, getWeight } from '../../lib/utils/scorer';
+import { calcMainScore, getWeight, type Weight } from '../../lib/utils/scorer';
 import {
   STAT_LABEL,
   displayValue,
   estimateInitial,
   isPercent,
   relicScore,
-  /*rerollOnce,*/ runSimulation,
-  /*type RolledSub,*/ type SimResult,
+  runSimulation,
+  type RolledSub,
+  type SimResult,
   type StatType,
   type SubAffix,
 } from '../../lib/utils/relicSim';
@@ -40,16 +41,39 @@ type Props = {
 };
 
 export default function RelicSimulator({ relic, charId, slot }: Props) {
-  // const [rerolled, setRerolled] = useState<RolledSub[] | null>(null);
+  const weight = getWeight(charId);
+
+  return (
+    <div className={styles.simulator}>
+      <RelicHeader relic={relic} />
+      {relic.level < 15 ? (
+        <p className={styles.note}>再抽選できるのはLv15の遺物のみです。</p>
+      ) : (
+        <SimulationResults
+          subs={relic.sub_affix}
+          weight={weight}
+          mainScore={calcMainScore(relic, weight, slot)}
+          showInitial
+        />
+      )}
+    </div>
+  );
+}
+
+export function SimulationResults({
+  subs,
+  weight,
+  mainScore,
+  showInitial = false,
+}: {
+  subs: (RolledSub & Partial<Pick<SubAffix, 'step'>>)[];
+  weight: Weight;
+  mainScore: number;
+  showInitial?: boolean;
+}) {
   const [sim, setSim] = useState<SimResult | null>(null);
 
-  const weight = useMemo(() => getWeight(charId), [charId]);
-  const subs: SubAffix[] = relic.sub_affix;
-  const mainScore = useMemo(() => calcMainScore(relic, weight, slot), [relic, weight, slot]);
-
   useEffect(() => {
-    if (relic.level < 15) return;
-
     let cancelled = false;
     const id = setTimeout(() => {
       const result = runSimulation(subs, weight, mainScore, N);
@@ -60,93 +84,64 @@ export default function RelicSimulator({ relic, charId, slot }: Props) {
       cancelled = true;
       clearTimeout(id);
     };
-  }, [relic, subs, weight, mainScore]);
-
-  if (relic.level < 15) {
-    return (
-      <div className={styles.simulator}>
-        <RelicHeader relic={relic} />
-        <p className={styles.note}>再抽選できるのはLv15の遺物のみです。</p>
-      </div>
-    );
-  }
+  }, [subs, weight, mainScore]);
 
   const base = relicScore(subs, weight, mainScore);
-  // const rerolledScore = rerolled ? relicScore(rerolled, weight, mainScore) : 0;
 
   return (
-    <div className={styles.simulator}>
-      <RelicHeader relic={relic} />
-
-      <div className={styles.statusWrap}>
-        <div>
-          <h3>現在の遺物(スコア {fmt(base)})</h3>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>ステータス</th>
-                <th>現在値</th>
-                <th>初期値(推定)</th>
-                <th>強化</th>
-              </tr>
-            </thead>
-            <tbody>
-              {subs.map((e) => {
-                const { initial } = estimateInitial(e);
-                return (
-                  <tr key={e.type}>
-                    <td>{label(e.type)}</td>
-                    <td>{show(e.value, e.type)}</td>
-                    <td>{show(initial, e.type)}</td>
-                    <td>{e.count - 1}回</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div>
-          <h3>{N.toLocaleString()}回シミュレーションの結果</h3>
-          {sim ? (
-            <>
-              <p>
-                最低 {fmt(sim.min)} / 最高 {fmt(sim.max)} / 平均 {fmt(sim.mean)} /
-                スコアが上がる確率 {(sim.upRate * 100).toFixed(2)}%
-              </p>
-              <Histogram r={sim} />
-            </>
-          ) : (
-            <p className={styles.note}>計算中...</p>
-          )}
-        </div>
-      </div>
-
-      {/* <div className={styles.actions}>
-        <button type="button" onClick={() => setRerolled(rerollOnce(subs))}>
-          振り直す
-        </button>
-      </div>
-
-      {rerolled && (
-        <>
-          <h3>
-            振り直し結果(スコア {fmt(rerolledScore)} / {rerolledScore >= base ? "+" : ""}
-            {fmt(rerolledScore - base)})
-          </h3>
-          <table className={styles.table}>
-            <tbody>
-              {rerolled.map((e) => (
+    <div className={styles.statusWrap}>
+      <div>
+        <h3>現在の遺物(スコア {fmt(base)})</h3>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>ステータス</th>
+              <th>現在値</th>
+              {showInitial && <th>初期値(推定)</th>}
+              <th>強化</th>
+            </tr>
+          </thead>
+          <tbody>
+            {subs.map((e) => {
+              return (
                 <tr key={e.type}>
                   <td>{label(e.type)}</td>
-                  <td>{show(e.value, e.type)}</td>
+                  <td>
+                    {showInitial || e.type === 'SpeedDelta'
+                      ? show(e.value, e.type)
+                      : showMain(e.value, e.type)}
+                  </td>
+                  {showInitial && (
+                    <td>
+                      {e.step === undefined
+                        ? '—'
+                        : show(estimateInitial({ ...e, step: e.step }).initial, e.type)}
+                    </td>
+                  )}
                   <td>{e.count - 1}回</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )} */}
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h3>{N.toLocaleString()}回シミュレーションの結果</h3>
+        {sim ? (
+          <>
+            <p>
+              最低 {fmt(sim.min)} / 最高 {fmt(sim.max)} / 平均 {fmt(sim.mean)} / スコアが上がる確率{' '}
+              {(sim.upRate * 100).toFixed(2)}%
+            </p>
+            <Histogram r={sim} />
+          </>
+        ) : (
+          <p className={styles.note} role="status">
+            計算中...
+          </p>
+        )}
+      </div>
     </div>
   );
 }
