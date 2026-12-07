@@ -116,6 +116,26 @@
   box-sizing: border-box;
 }
 
+.toolForm {
+  margin-bottom: 1.5rem;
+}
+
+.subFields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.runButton {
+  margin-top: 1rem;
+  padding: 0.65rem 1rem;
+  color: var(--background);
+  background: var(--accent);
+  border-radius: 0.625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* ===== PC ===== */
 @media (min-width: 768px) {
   .simulator,

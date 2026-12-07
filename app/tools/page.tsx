@@ -24,6 +24,13 @@ const TOOLS: Tool[] = [
     href: '/tools/score',
     status: 'available',
   },
+  {
+    name: '振り直しシミュレーター',
+    description: '遺物のステータスを入力して、振り直し後のスコア分布と改善確率を確認します。',
+    category: '遺物',
+    href: '/tools/simulator',
+    status: 'available',
+  },
 ];
 
 export default function Tools() {
