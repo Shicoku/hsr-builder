@@ -4,8 +4,10 @@ import { type FormEvent, useState } from 'react';
 import {
   displayValue,
   isPercent,
+  resolveSpeedInput,
   ROLL,
   type RolledSub,
+  type SpeedInputMode,
   type StatType,
 } from '../../../lib/utils/relicSim';
 import { getWeight } from '../../../lib/utils/scorer';
@@ -46,6 +48,7 @@ type Simulation = {
   subs: RolledSub[];
   weight: ReturnType<typeof getWeight>;
   mainScore: number;
+  speedEstimate?: { displayed: number; assumed: number };
 };
 
 export default function SimulatorToolPage() {
@@ -56,6 +59,7 @@ export default function SimulatorToolPage() {
   const [subs, setSubs] = useState<SubInput[]>(
     Array.from({ length: 4 }, () => ({ type: '', value: '', upgrades: 0 })),
   );
+  const [speedMode, setSpeedMode] = useState<SpeedInputMode>('display');
   const [error, setError] = useState('');
   const [simulation, setSimulation] = useState<Simulation | null>(null);
 
@@ -79,19 +83,30 @@ export default function SimulatorToolPage() {
     }
 
     const rolledSubs: RolledSub[] = [];
+    let speedEstimate: Simulation['speedEstimate'];
     for (const sub of subs) {
       if (!sub.type) return;
       const value = Number(sub.value);
       const count = sub.upgrades + 1;
+      if (sub.type === 'SpeedDelta') {
+        const speed = resolveSpeedInput(value, count, speedMode);
+        if (speed.value === undefined) {
+          setError(
+            `速度は、強化回数に応じた${speedMode === 'display' ? '整数の表示値' : '取り得る実値'}（${speed.min}〜${speed.max}）を入力してください。`,
+          );
+          return;
+        }
+        rolledSubs.push({ type: sub.type, value: speed.value, count });
+        if (speedMode === 'display') speedEstimate = { displayed: value, assumed: speed.value };
+        continue;
+      }
       const [low, , high] = ROLL[sub.type];
       const divisor = isPercent(sub.type) ? 100 : 1;
       const min = displayValue((low * count) / divisor, sub.type);
       const max = displayValue((high * count) / divisor, sub.type);
-      // ゲーム内では速度の小数部が表示されない。
-      const minDisplayed = sub.type === 'SpeedDelta' ? Math.floor(min) : min;
-      if (value < minDisplayed || value > max) {
+      if (!Number.isFinite(value) || value < min || value > max) {
         setError(
-          `${STAT_LABELS[sub.type]}の現在値は、強化回数に応じて${minDisplayed}〜${max}を入力してください。`,
+          `${STAT_LABELS[sub.type]}の現在値は、強化回数に応じて${min}〜${max}を入力してください。`,
         );
         return;
       }
@@ -106,6 +121,7 @@ export default function SimulatorToolPage() {
       subs: rolledSubs,
       weight,
       mainScore: (weight.main[slot]?.[mainType] ?? 0) * 100,
+      speedEstimate,
     }));
   }
 
@@ -205,7 +221,11 @@ export default function SimulatorToolPage() {
                       type="number"
                       min="0"
                       step={
-                        sub.type && (isPercent(sub.type) || sub.type === 'SpeedDelta') ? '0.1' : '1'
+                        sub.type &&
+                        (isPercent(sub.type) ||
+                          (sub.type === 'SpeedDelta' && speedMode === 'exact'))
+                          ? '0.1'
+                          : '1'
                       }
                       inputMode="decimal"
                       value={sub.value}
@@ -230,8 +250,22 @@ export default function SimulatorToolPage() {
                 </div>
               ))}
             </div>
+            {subs.some((sub) => sub.type === 'SpeedDelta') && (
+              <label className={styles.field}>
+                <span>速度の入力方法</span>
+                <select
+                  value={speedMode}
+                  onChange={(event) =>
+                    setSpeedMode(event.target.value === 'exact' ? 'exact' : 'display')
+                  }
+                >
+                  <option value="display">ゲーム内の表示値（整数・概算）</option>
+                  <option value="exact">実際の速度（小数可）</option>
+                </select>
+              </label>
+            )}
             <p className={styles.hint}>
-              現在値はゲーム内の表示値（3.2%なら3.2）を入力してください。強化回数に初期付与は含めません。
+              速度以外の現在値はゲーム内の表示値（3.2%なら3.2）を入力してください。強化回数に初期付与は含めません。
             </p>
           </fieldset>
           {error && <p role="alert">{error}</p>}
@@ -243,9 +277,12 @@ export default function SimulatorToolPage() {
         {simulation && (
           <section aria-label="振り直しシミュレーション結果" aria-live="polite">
             <SimulationResults key={simulation.id} {...simulation} />
-            <p className={styles.hint}>
-              現在のスコアと改善確率は、入力された表示値に基づく目安です。
-            </p>
+            {simulation.speedEstimate && (
+              <p className={styles.hint}>
+                {`速度の表示値 ${simulation.speedEstimate.displayed} は、候補の中央の値 ${simulation.speedEstimate.assumed} として計算しています。改善確率は概算です。`}
+              </p>
+            )}
+            <p className={styles.hint}>現在のスコアと改善確率は、入力値に基づく目安です。</p>
           </section>
         )}
       </div>
