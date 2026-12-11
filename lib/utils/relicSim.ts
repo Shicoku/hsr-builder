@@ -56,6 +56,28 @@ export function displayValue(value: number, type: string): number {
   return Math.floor(value * 1000) / 10;
 }
 
+export type SpeedInputMode = 'display' | 'exact';
+
+// 速度ロールの合計を整数（0.1刻み）で列挙し、浮動小数点の境界誤差を避ける。
+export function resolveSpeedInput(input: number, count: number, mode: SpeedInputMode) {
+  const [low, middle] = ROLL.SpeedDelta.map((value) => Math.round(value * 10));
+  const totals = Array.from({ length: count * 2 + 1 }, (_, i) => low * count + (middle - low) * i);
+  const values = totals.map((total) => total / 10);
+  const candidates =
+    mode === 'display' ? values.filter((value) => Math.floor(value) === input) : [];
+  // 候補の中央にある実現可能な値を基準にする。偶数個なら低い方の中央値を使う。
+  const value =
+    mode === 'display'
+      ? candidates[Math.floor((candidates.length - 1) / 2)]
+      : values.find((v) => v === input);
+
+  return {
+    value,
+    min: mode === 'display' ? Math.floor(values[0]) : values[0],
+    max: mode === 'display' ? Math.floor(values[values.length - 1]) : values[values.length - 1],
+  };
+}
+
 // 初期値の推定: 現在値から強化分を引く
 export function estimateInitial(e: SubAffix) {
   const low = rollValue(e.type, 0);
